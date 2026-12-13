@@ -305,7 +305,7 @@ export const MananPage: React.FC<MananPageProps> = ({
       } catch (_) {
         controller.abort();
       }
-    }, 240000);
+    }, 75000);
 
     let activePrompt = '';
     try {
