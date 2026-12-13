@@ -34,7 +34,7 @@ const __dirname = path.dirname(__filename);
 
 async function startServer() {
   const app = express();
-  const port = 3000;
+  const port = Number(process.env.PORT) || 3000;
 
   // Support large PDF payloads up to 100MB
   app.use(express.json({ limit: '100mb' }));
@@ -950,31 +950,46 @@ Answers must be single uppercase English words between 4 and 6 letters without s
   });
 
   // =========================================================================
-  // VITE DEV MIDDLEWARE & SPA ROUTING
+  // PRODUCTION STATIC SERVING OR VITE DEV MIDDLEWARE & SPA ROUTING
   // =========================================================================
-  const vite = await createViteServer({
-    server: { middlewareMode: true },
-    appType: 'custom',
-  });
+  const distDir = path.resolve(__dirname, 'dist');
+  const distIndex = path.resolve(distDir, 'index.html');
+  const isProd = process.env.NODE_ENV === 'production' && fs.existsSync(distIndex);
 
-  app.use(vite.middlewares);
+  if (isProd) {
+    app.use(express.static(distDir));
+    app.use('*', (req, res) => {
+      const url = req.originalUrl || req.url;
+      if (url.startsWith('/api')) {
+        return res.status(404).json({ error: `API endpoint not found: ${url}` });
+      }
+      return res.sendFile(distIndex);
+    });
+  } else {
+    const vite = await createViteServer({
+      server: { middlewareMode: true, hmr: false },
+      appType: 'custom',
+    });
 
-  app.use('*', async (req, res, next) => {
-    const url = req.originalUrl || req.url;
-    if (url.startsWith('/api')) {
-      return res.status(404).json({ error: `API endpoint not found: ${url}` });
-    }
-    try {
-      let template = fs.readFileSync(path.resolve(__dirname, 'index.html'), 'utf-8');
-      template = await vite.transformIndexHtml(url, template);
-      res.status(200).set({ 'Content-Type': 'text/html' }).end(template);
-    } catch (e: any) {
-      vite.ssrFixStacktrace(e);
-      next(e);
-    }
-  });
+    app.use(vite.middlewares);
 
-  app.listen(port, () => {
+    app.use('*', async (req, res, next) => {
+      const url = req.originalUrl || req.url;
+      if (url.startsWith('/api')) {
+        return res.status(404).json({ error: `API endpoint not found: ${url}` });
+      }
+      try {
+        let template = fs.readFileSync(path.resolve(__dirname, 'index.html'), 'utf-8');
+        template = await vite.transformIndexHtml(url, template);
+        res.status(200).set({ 'Content-Type': 'text/html' }).end(template);
+      } catch (e: any) {
+        vite.ssrFixStacktrace(e);
+        next(e);
+      }
+    });
+  }
+
+  app.listen(port, '0.0.0.0', () => {
     console.log(`[System] Gyan-Quest core engine operational on port ${port}`);
   });
 }

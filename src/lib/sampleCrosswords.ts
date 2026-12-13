@@ -1,5 +1,5 @@
-import { CrosswordData, ChronologicalCrosswordEvent } from '../types';
-import { buildValidCrosswordLayout } from './crosswordGenerator';
+import type { CrosswordData, ChronologicalCrosswordEvent } from '../types.ts';
+import { buildValidCrosswordLayout } from './crosswordGenerator.ts';
 
 export function attachChronologicalMetadata(
   baseCrossword: CrosswordData,
